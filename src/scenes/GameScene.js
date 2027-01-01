@@ -65,6 +65,12 @@ export class GameScene extends Phaser.Scene {
         this.input.on('pointerdown', this.shoot, this);
         this.input.keyboard.on('keydown-SPACE', this.shoot, this);
 
+        // Virtual joystick for mobile
+        this.joystickActive = false;
+        this.joystickCenter = { x: 0, y: 0 };
+        this.joystickVector = { x: 0, y: 0 };
+        this.createVirtualJoystick();
+
         this.time.addEvent({ delay: 16, loop: true, callback: this.updateGame, callbackScope: this });
     }
 
@@ -113,12 +119,27 @@ export class GameScene extends Phaser.Scene {
     updateGame() {
         if (this.gameOver) return;
 
-        // Player movement
+        // Player movement - keyboard + virtual joystick
         const speed = 5;
-        if ((this.cursors.left.isDown || this.cursors.a.isDown) && this.player.x > 20) this.player.x -= speed;
-        if ((this.cursors.right.isDown || this.cursors.d.isDown) && this.player.x < this.cameras.main.width - 20) this.player.x += speed;
-        if ((this.cursors.up.isDown || this.cursors.w.isDown) && this.player.y > 100) this.player.y -= speed;
-        if ((this.cursors.down.isDown || this.cursors.s.isDown) && this.player.y < this.cameras.main.height - 30) this.player.y += speed;
+        let moveX = 0, moveY = 0;
+        if (this.cursors.left.isDown || this.cursors.a.isDown) moveX -= 1;
+        if (this.cursors.right.isDown || this.cursors.d.isDown) moveX += 1;
+        if (this.cursors.up.isDown || this.cursors.w.isDown) moveY -= 1;
+        if (this.cursors.down.isDown || this.cursors.s.isDown) moveY += 1;
+        // Virtual joystick (mobile)
+        if (this.joystickActive) {
+            moveX += this.joystickVector.x / 50;
+            moveY += this.joystickVector.y / 50;
+        }
+        if (moveX !== 0 || moveY !== 0) {
+            const len = Math.sqrt(moveX * moveX + moveY * moveY);
+            moveX = (moveX / len) * speed;
+            moveY = (moveY / len) * speed;
+            const newX = Phaser.Math.Clamp(this.player.x + moveX, 20, this.cameras.main.width - 20);
+            const newY = Phaser.Math.Clamp(this.player.y + moveY, 100, this.cameras.main.height - 30);
+            this.player.x = newX;
+            this.player.y = newY;
+        }
 
         if (this.shootCooldown > 0) this.shootCooldown--;
 
@@ -199,5 +220,59 @@ export class GameScene extends Phaser.Scene {
         this.time.addEvent({ delay: 500, callback: () => {
             this.scene.start('GameOverScene', { score: this.score });
         }});
+    }
+
+    createVirtualJoystick() {
+        const zone = this.add.zone(0, 0, this.cameras.main.width / 2, this.cameras.main.height);
+        zone.setOrigin(0, 0);
+        zone.setInteractive();
+
+        this.joystickBase = this.add.circle(80, this.cameras.main.height - 80, 50, 0x000000, 0.2);
+        this.joystickBase.setStrokeStyle(2, NEON_COLORS.NEON_CYAN);
+        this.joystickBase.setScrollFactor(0);
+        this.joystickBase.setVisible(false);
+
+        this.joystickKnob = this.add.circle(80, this.cameras.main.height - 80, 25, NEON_COLORS.NEON_CYAN, 0.5);
+        this.joystickKnob.setScrollFactor(0);
+        this.joystickKnob.setVisible(false);
+
+        this.input.on('pointerdown', (pointer) => {
+            if (pointer.x < this.cameras.main.width / 2 && !this.gameOver) {
+                this.joystickActive = true;
+                this.joystickCenter.x = pointer.x;
+                this.joystickCenter.y = pointer.y;
+                this.joystickBase.setPosition(this.joystickCenter.x, this.joystickCenter.y);
+                this.joystickKnob.setPosition(this.joystickCenter.x, this.joystickCenter.y);
+                this.joystickBase.setVisible(true);
+                this.joystickKnob.setVisible(true);
+                this.joystickVector = { x: 0, y: 0 };
+            }
+        }, this);
+
+        this.input.on('pointermove', (pointer) => {
+            if (this.joystickActive && !this.gameOver) {
+                const dx = pointer.x - this.joystickCenter.x;
+                const dy = pointer.y - this.joystickCenter.y;
+                const dist = Math.sqrt(dx * dx + dy * dy);
+                const maxDist = 50;
+                if (dist > maxDist) {
+                    this.joystickVector.x = (dx / dist) * maxDist;
+                    this.joystickVector.y = (dy / dist) * maxDist;
+                } else {
+                    this.joystickVector.x = dx;
+                    this.joystickVector.y = dy;
+                }
+                this.joystickKnob.setPosition(this.joystickCenter.x + this.joystickVector.x, this.joystickCenter.y + this.joystickVector.y);
+            }
+        }, this);
+
+        this.input.on('pointerup', () => {
+            if (this.joystickActive) {
+                this.joystickActive = false;
+                this.joystickVector = { x: 0, y: 0 };
+                this.joystickBase.setVisible(false);
+                this.joystickKnob.setVisible(false);
+            }
+        }, this);
     }
 }
