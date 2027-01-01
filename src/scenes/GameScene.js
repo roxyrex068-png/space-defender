@@ -56,12 +56,14 @@ export class GameScene extends Phaser.Scene {
 
         // Input
         this.cursors = this.input.keyboard.createCursorKeys();
+        this.wasd = {
+            w: this.input.keyboard.addKey('W'),
+            a: this.input.keyboard.addKey('A'),
+            s: this.input.keyboard.addKey('S'),
+            d: this.input.keyboard.addKey('D')
+        };
         this.input.on('pointerdown', this.shoot, this);
         this.input.keyboard.on('keydown-SPACE', this.shoot, this);
-        this.input.keyboard.on('keydown-W', () => { this.player.y -= 5; });
-        this.input.keyboard.on('keydown-S', () => { this.player.y += 5; });
-        this.input.keyboard.on('keydown-A', () => { this.player.x -= 5; });
-        this.input.keyboard.on('keydown-D', () => { this.player.x += 5; });
 
         this.time.addEvent({ delay: 16, loop: true, callback: this.updateGame, callbackScope: this });
     }
@@ -185,7 +187,7 @@ export class GameScene extends Phaser.Scene {
             this.waveText.setText(`Wave: ${this.wave}`);
             this.score += 500;
             this.scoreText.setText(`Score: ${this.score}`);
-            this.time.delayedEvent(1000, () => this.startWave());
+            this.time.addEvent({ delay: 1000, callback: () => this.startWave() });
         }
     }
 
@@ -194,8 +196,8 @@ export class GameScene extends Phaser.Scene {
         const highScore = this.registry.get('highScore') || 0;
         if (this.score > highScore) this.registry.set('highScore', this.score);
         this.soundManager.playGameOverSound();
-        this.time.delayedEvent(500, () => {
+        this.time.addEvent({ delay: 500, callback: () => {
             this.scene.start('GameOverScene', { score: this.score });
-        });
+        }});
     }
 }
