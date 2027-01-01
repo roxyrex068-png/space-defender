@@ -56,6 +56,7 @@ export class GameScene extends Phaser.Scene {
 
         // Input
         this.cursors = this.input.keyboard.createCursorKeys();
+        this.wasd = this.input.keyboard.addKeys('W,A,S,D');
         this.input.on('pointerdown', this.shoot, this);
         this.input.keyboard.on('keydown-SPACE', this.shoot, this);
         this.input.keyboard.on('keydown-W', () => { this.player.y -= 5; });
@@ -113,10 +114,10 @@ export class GameScene extends Phaser.Scene {
 
         // Player movement
         const speed = 5;
-        if ((this.cursors.left.isDown || this.cursors.a.isDown) && this.player.x > 20) this.player.x -= speed;
-        if ((this.cursors.right.isDown || this.cursors.d.isDown) && this.player.x < this.cameras.main.width - 20) this.player.x += speed;
-        if ((this.cursors.up.isDown || this.cursors.w.isDown) && this.player.y > 100) this.player.y -= speed;
-        if ((this.cursors.down.isDown || this.cursors.s.isDown) && this.player.y < this.cameras.main.height - 30) this.player.y += speed;
+        if ((this.cursors.left.isDown || this.wasd.a.isDown) && this.player.x > 20) this.player.x -= speed;
+        if ((this.cursors.right.isDown || this.wasd.d.isDown) && this.player.x < this.cameras.main.width - 20) this.player.x += speed;
+        if ((this.cursors.up.isDown || this.wasd.w.isDown) && this.player.y > 100) this.player.y -= speed;
+        if ((this.cursors.down.isDown || this.wasd.s.isDown) && this.player.y < this.cameras.main.height - 30) this.player.y += speed;
 
         if (this.shootCooldown > 0) this.shootCooldown--;
 
