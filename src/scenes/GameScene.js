@@ -18,6 +18,9 @@ export class GameScene extends Phaser.Scene {
         this.gameOver = false;
         this.wave = 1;
         this.enemiesLeft = 0;
+        this.paused = false;
+        this.waveStarting = false;
+        this.waveCountdown = 3;
     }
 
     create() {
@@ -71,7 +74,66 @@ export class GameScene extends Phaser.Scene {
         this.joystickVector = { x: 0, y: 0 };
         this.createVirtualJoystick();
 
+        // Pause menu (ESC)
+        this.input.keyboard.on('keydown-ESC', this.togglePause, this);
+
+        // Ready/Go countdown for first wave
+        this.showWaveStartCountdown();
+
         this.time.addEvent({ delay: 16, loop: true, callback: this.updateGame, callbackScope: this });
+    }
+
+    showWaveStartCountdown() {
+        this.waveStarting = true;
+        this.waveCountdown = 3;
+        
+        this.countdownText = this.add.text(
+            this.cameras.main.centerX,
+            this.cameras.main.centerY,
+            '3',
+            { fontSize: '72px', fill: NEON_COLORS.NEON_GREEN, fontFamily: 'Arial Black, sans-serif', stroke: '#000000', strokeThickness: 4 }
+        ).setOrigin(0.5).setScrollFactor(0);
+        
+        this.time.addEvent({
+            delay: 1000,
+            repeat: 2,
+            callback: () => {
+                this.waveCountdown--;
+                if (this.waveCountdown > 0) {
+                    this.countdownText.setText(this.waveCountdown.toString());
+                    this.cameras.main.shake(100, 0.01);
+                } else {
+                    this.countdownText.setText('GO!');
+                    this.countdownText.setFill(NEON_COLORS.NEON_CYAN);
+                    this.cameras.main.shake(200, 0.02);
+                    this.time.addEvent({ delay: 500, callback: () => {
+                        this.waveStarting = false;
+                        this.countdownText.destroy();
+                    }});
+                }
+            }
+        });
+    }
+
+    togglePause() {
+        if (this.gameOver) return;
+        this.paused = !this.paused;
+        
+        if (this.paused) {
+            this.pauseText = this.add.text(
+                this.cameras.main.centerX,
+                this.cameras.main.centerY,
+                'PAUSED\nPress ESC to resume',
+                { fontSize: '36px', fill: NEON_COLORS.NEON_YELLOW, fontFamily: 'Arial Black, sans-serif', align: 'center', stroke: '#000000', strokeThickness: 3 }
+            ).setOrigin(0.5).setScrollFactor(0);
+            
+            this.pauseOverlay = this.add.rectangle(0, 0, this.cameras.main.width, this.cameras.main.height, 0x000000, 0.5).setOrigin(0).setScrollFactor(0);
+            this.pauseOverlay.setDepth(100);
+            this.pauseText.setDepth(101);
+        } else {
+            if (this.pauseText) this.pauseText.destroy();
+            if (this.pauseOverlay) this.pauseOverlay.destroy();
+        }
     }
 
     startWave() {
@@ -117,7 +179,7 @@ export class GameScene extends Phaser.Scene {
     }
 
     updateGame() {
-        if (this.gameOver) return;
+        if (this.gameOver || this.paused || this.waveStarting) return;
 
         // Player movement - keyboard + virtual joystick
         const speed = 5;
@@ -151,11 +213,13 @@ export class GameScene extends Phaser.Scene {
             this.enemies.getChildren().forEach(e => {
                 if (e.active && Phaser.Math.Distance.Between(b.x, b.y, e.x, e.y) < 20) {
                     b.destroy();
+                    this.createExplosion(e.x, e.y, e.fillColor);
                     e.destroy();
                     this.score += 100;
                     this.enemiesLeft--;
                     this.scoreText.setText(`Score: ${this.score}`);
                     this.soundManager.playHitSound();
+                    this.cameras.main.shake(50, 0.01);
                 }
             });
         });
@@ -191,6 +255,7 @@ export class GameScene extends Phaser.Scene {
             if (b.y > this.cameras.main.height) b.destroy();
             if (Phaser.Math.Distance.Between(b.x, b.y, this.player.x, this.player.y) < 20) {
                 b.destroy();
+                this.cameras.main.shake(200, 0.02);
                 this.die();
             }
         });
@@ -208,12 +273,31 @@ export class GameScene extends Phaser.Scene {
             this.waveText.setText(`Wave: ${this.wave}`);
             this.score += 500;
             this.scoreText.setText(`Score: ${this.score}`);
-            this.time.addEvent({ delay: 1000, callback: () => this.startWave() });
+            this.time.addEvent({ delay: 1000, callback: () => {
+                this.showWaveStartCountdown();
+                this.startWave();
+            }});
         }
+    }
+
+    createExplosion(x, y, color) {
+        const particles = this.add.particles(x, y, {
+            lifespan: 500,
+            quantity: 15,
+            color: color,
+            alpha: { start: 1, end: 0 },
+            scale: { start: 0.5, end: 0 },
+            speed: { min: 50, max: 200 },
+            angle: { min: 0, max: 360 },
+            blendMode: 'ADD'
+        });
+        this.time.addEvent({ delay: 500, callback: () => particles.destroy() });
     }
 
     die() {
         this.gameOver = true;
+        this.cameras.main.shake(500, 0.03);
+        this.createExplosion(this.player.x, this.player.y, NEON_COLORS.NEON_GREEN);
         const highScore = this.registry.get('highScore') || 0;
         if (this.score > highScore) this.registry.set('highScore', this.score);
         this.soundManager.playGameOverSound();
